@@ -1,0 +1,96 @@
+# Full platform: docker compose up --build   (API on http://localhost:8080)
+# Fault injection on the participants: CHAOS_ENABLED=1 docker compose up --build
+# Dev-only credentials below; nothing here is a real secret.
+
+x-service: &service
+  build: { context: . }
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/$$SERVICE_PORT"]   # port open = up (no curl in slim image)
+    interval: 3s
+    timeout: 2s
+    retries: 20
+
+x-env: &env
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: order_platform
+  DB_USER: dopp
+  DB_PASSWORD: dopp_dev
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  LOG_LEVEL: info
+  CHAOS_ENABLED: ${CHAOS_ENABLED:-0}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: order_platform
+      POSTGRES_USER: dopp
+      POSTGRES_PASSWORD: dopp_dev
+    ports: ["5432:5432"]
+    volumes:
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./scripts/seed_data.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dopp -d order_platform"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  inventory-service:
+    <<: *service
+    build: { context: ., target: inventory-service }
+    environment: { <<: *env, SERVICE_PORT: "8081" }
+    ports: ["8081:8081"]
+
+  payment-service:
+    <<: *service
+    build: { context: ., target: payment-service }
+    environment: { <<: *env, SERVICE_PORT: "8082" }
+    ports: ["8082:8082"]
+
+  shipping-service:
+    <<: *service
+    build: { context: ., target: shipping-service }
+    environment: { <<: *env, SERVICE_PORT: "8083" }
+    ports: ["8083:8083"]
+
+  notification-service:
+    <<: *service
+    build: { context: ., target: notification-service }
+    environment: { <<: *env, SERVICE_PORT: "8084" }
+    ports: ["8084:8084"]
+
+  saga-engine:
+    <<: *service
+    build: { context: ., target: saga-engine }
+    environment:
+      <<: *env
+      SERVICE_PORT: "8080"
+      SAGA_WORKERS: "8"
+      INVENTORY_SERVICE_URL: http://inventory-service:8081
+      PAYMENT_SERVICE_URL: http://payment-service:8082
+      SHIPPING_SERVICE_URL: http://shipping-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      shipping-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }

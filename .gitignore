@@ -1,0 +1,32 @@
+# Build
+build/
+cmake-build-*/
+*.o
+*.obj
+*.exe
+*.out
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+compile_commands.json
+
+# Docker
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies (fetched by CMake)
+_deps/
+
+# Local runtime
+logs/
+build-*/
+redis/
+*.pdb
+saga_*.log
+
