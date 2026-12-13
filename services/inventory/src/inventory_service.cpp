@@ -65,10 +65,11 @@ nlohmann::json InventoryService::release(const nlohmann::json& request) {
 nlohmann::json InventoryService::list_products() {
     try {
         pqxx::read_transaction tx(db_.connection());
-        auto res = tx.exec("SELECT * FROM inventory.products WHERE is_active = true");
+        auto res = tx.exec("SELECT product_id, name, unit_price FROM inventory.products WHERE is_active = true ORDER BY name");
         nlohmann::json products = nlohmann::json::array();
         for (const auto& row : res) {
-            products.push_back({{"id", row["id"].as<std::string>()}, {"name", row["name"].as<std::string>()}});
+            products.push_back({{"product_id", row["product_id"].as<std::string>()}, {"name", row["name"].as<std::string>()},
+                                {"unit_price", row["unit_price"].as<double>()}});
         }
         return products;
     } catch (const std::exception& e) { return {{"error", e.what()}}; }
@@ -77,7 +78,7 @@ nlohmann::json InventoryService::list_products() {
 nlohmann::json InventoryService::get_stock(const std::string& product_id) {
     try {
         pqxx::read_transaction tx(db_.connection());
-        auto res = tx.exec_params("SELECT p.name, s.quantity_on_hand, s.quantity_reserved FROM inventory.products p JOIN inventory.stock_items s ON p.id = s.product_id WHERE p.id = $1", product_id);
+        auto res = tx.exec_params("SELECT p.name, s.quantity_on_hand, s.quantity_reserved FROM inventory.products p JOIN inventory.stock_items s ON p.product_id = s.product_id WHERE p.product_id = $1::uuid", product_id);
         if (res.empty()) return {{"error", "Not found"}};
         return {{"product_id", product_id}, {"available", res[0]["quantity_on_hand"].as<int>() - res[0]["quantity_reserved"].as<int>()}};
     } catch (const std::exception& e) { return {{"error", e.what()}}; }

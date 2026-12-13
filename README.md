@@ -11,6 +11,8 @@ It is built to stay correct when those services fail, time out, or the orchestra
 - **p99 end-to-end latency of 72 ms** at 100 orders/s without faults, and 938 ms with 20% faults (retry backoff dominates).
 - **Crash test:** the orchestrator is killed mid-step and restarted. The order resumes and completes, with exactly one charge, one reservation and one shipment.
 
+![Demo: the courier refuses after payment, so the charge is refunded and the item restocked](docs/demo.png)
+
 ## The problem
 
 Placing an order changes four services, each with its own data, so no single database transaction can cover it all. If payment succeeds and shipping then fails, the customer must not stay charged and the stock must not stay reserved.
@@ -81,7 +83,7 @@ Fault injection: `CHAOS_ENABLED=1 docker compose up`, then
 
 **Windows, without Docker:** build with CMake + Ninja (MinGW-w64 UCRT64), run `.\run_platform.ps1 -Chaos`, then `.\scripts\verify_saga.ps1`.
 
-A minimal React dashboard in `frontend/` (`npm run dev`) places orders and animates each saga's steps live.
+**Demo UI:** `cd frontend && npm install && npm run dev`, then open http://localhost:3000 (backend started with `-Chaos`). Pick what breaks (no stock, card declined, courier refuses, payment glitch, payment down), place an order, and watch each step run and roll back in plain language. Switch on *Internals* to see the raw saga events.
 
 ## API
 

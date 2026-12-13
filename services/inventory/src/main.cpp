@@ -45,13 +45,15 @@ int main() {
     });
 
     CROW_ROUTE(app, "/inventory/products").methods(crow::HTTPMethod::GET)([&service]() {
-        crow::response response(service.list_products().dump());
+        auto j = service.list_products();
+        crow::response response(j.is_object() && j.contains("error") ? 500 : 200, j.dump());
         response.add_header("Content-Type", "application/json");
         return response;
     });
 
     CROW_ROUTE(app, "/inventory/stock/<string>").methods(crow::HTTPMethod::GET)([&service](const std::string& id) {
-        crow::response response(service.get_stock(id).dump());
+        auto j = service.get_stock(id);
+        crow::response response(!j.contains("error") ? 200 : j["error"] == "Not found" ? 404 : 400, j.dump());
         response.add_header("Content-Type", "application/json");
         return response;
     });

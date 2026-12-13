@@ -1,169 +1,219 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Moon, Sun, Layers, Database, Cpu, ShieldCheck, Sparkles, Server, Terminal, ExternalLink } from 'lucide-react';
-import { SagaGraph } from './components/SagaGraph';
-import { ProductCatalog } from './components/ProductCatalog';
-import { OrderHistory } from './components/OrderHistory';
-import { ServiceHealthBar } from './components/ServiceHealthBar';
+import { STATIONS, SCENARIOS, isTerminal, narrate, sameLine, verdict } from './story';
+import { Journey } from './components/Journey';
+
+const PRODUCTS = [
+  { id: 'b1000000-0000-0000-0000-000000000001', name: 'MacBook Pro 16"', price: 2499.0 },
+  { id: 'b2000000-0000-0000-0000-000000000002', name: 'Sony WH-1000XM5', price: 398.0 },
+  { id: 'b3000000-0000-0000-0000-000000000003', name: 'Galaxy S24', price: 799.99 },
+];
+const CUSTOMER = 'c0000000-0000-0000-0000-000000000001';
+const REPO = 'https://github.com/JusJos/distributed-order-platform';
+const SERVICES = STATIONS.map((s) => s.svc);
+const REVEAL_MS = 650; // the real run takes ~50 ms; replay it at reading speed
+
+const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+const postJson = (url, body, headers = {}) =>
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function App() {
-  const [theme, setTheme] = useState('light');
+  const [scenario, setScenario] = useState('normal');
+  const [productId, setProductId] = useState(PRODUCTS[1].id);
+  const [qty, setQty] = useState(1);
+  const [stock, setStock] = useState({});
+  const [health, setHealth] = useState({});
+  const [chaosOn, setChaosOn] = useState(null);
+  const [active, setActive] = useState(null); // { saga, events, amount, product, qty, scenario }
+  const [revealed, setRevealed] = useState(0);
   const [orders, setOrders] = useState([]);
-  const [activeSaga, setActiveSaga] = useState(null);
-  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [tech, setTech] = useState(false);
+  const [error, setError] = useState('');
+  const [restored, setRestored] = useState(false);
+  const running = useRef(false);
+
+  const product = PRODUCTS.find((p) => p.id === productId);
+  const pick = SCENARIOS.find((s) => s.id === scenario);
+
+  const refreshStock = () => PRODUCTS.forEach((p) =>
+    getJson(`/svc/inventory/inventory/stock/${p.id}`).then((j) => setStock((s) => ({ ...s, [p.id]: j.available }))).catch(() => {}));
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    const check = async () => {
+      const h = {};
+      await Promise.all([['engine', '/health'], ...SERVICES.map((s) => [s, `/svc/${s}/health`])].map(async ([k, url]) => {
+        try { h[k] = (await fetch(url)).ok; } catch { h[k] = false; }
+      }));
+      setHealth(h);
+    };
+    check(); refreshStock();
+    getJson('/svc/payment/chaos').then(() => setChaosOn(true)).catch(() => setChaosOn(false));
+    const t = setInterval(check, 5000);
+    return () => clearInterval(t);
+  }, []);
 
-  const toggleTheme = () => {
-    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
-  };
+  // Reveal one line at a time. Keyed on the event count, not the polled object, so polling
+  // doesn't restart the timer. Repeats and hidden events go fast.
+  const evCount = active ? active.events.length : 0;
+  useEffect(() => {
+    if (!active || revealed >= evCount) return;
+    const next = narrate(active.events[revealed]);
+    const prev = revealed > 0 ? narrate(active.events[revealed - 1]) : null;
+    const t = setTimeout(() => setRevealed((n) => n + 1), !next || sameLine(prev, next) ? 150 : REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [revealed, evCount, active?.saga.saga_id]);
 
-  // Trigger Live Order Placement via HTTP POST to 8080
-  const handlePlaceOrder = async (orderPayload) => {
-    setIsPlacingOrder(true);
-    setActiveSaga({
-      saga_id: 'pending...',
-      saga_name: 'place_order',
-      status: 'RUNNING',
-      payload: orderPayload,
-      step_results: {}
-    });
+  const storyDone = active && revealed >= active.events.length && isTerminal(active.saga.status);
+  useEffect(() => {
+    if (!storyDone || active.recorded) return;
+    setActive((a) => ({ ...a, recorded: true }));
+    setOrders((o) => [{ ...active, recorded: true }, ...o].slice(0, 8));
+    refreshStock();
+    if (active.saga.status === 'COMPLETED')
+      confetti({ particleCount: 70, spread: 60, origin: { x: 0.7, y: 0.6 }, colors: ['#2383e2', '#448361', '#cb912f', '#d44c47'] });
+  }, [storyDone]);
 
+  const setChaos = (cfg) => Promise.all(SERVICES.map((s) =>
+    postJson(`/svc/${s}/chaos`, { fail_rate: 0, reject_rate: 0, latency_ms: 0, fail_next: 0, ...(cfg[s] || {}) })));
+
+  const placeOrder = async () => {
+    if (running.current) return;
+    setError('');
+    if (scenario !== 'normal' && !chaosOn) { setError('Failure switches are off. Start the backend with -Chaos.'); return; }
+    running.current = true;
     try {
-      // The API is asynchronous: POST returns 202 + saga_id, then we poll until a terminal state.
-      // The Idempotency-Key makes a retried click/request safe: same key -> same order, one charge.
-      const res = await fetch('/api/v1/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify(orderPayload)
-      });
-      const text = await res.text();
-      let data;
-      try {
-        data = JSON.parse(text);
-      } catch (e) {
-        throw new Error(`Server returned status ${res.status}: ${text || 'Empty response'}`);
-      }
-      if (!res.ok) throw new Error(data.error || `Server returned status ${res.status}`);
+      if (chaosOn) await setChaos(pick.chaos);
+      const amount = product.price * qty;
+      const res = await postJson('/api/v1/orders',
+        { customer_id: CUSTOMER, amount, items: [{ product_id: product.id, quantity: qty }] },
+        { 'Idempotency-Key': crypto.randomUUID() });
+      const first = await res.json();
+      if (!res.ok) throw new Error(first.error || `HTTP ${res.status}`);
 
-      const TERMINAL = ['COMPLETED', 'COMPENSATED', 'FAILED', 'TIMED_OUT'];
-      const deadline = Date.now() + 60000;
-      while (!TERMINAL.includes(data.status) && Date.now() < deadline) {
-        await new Promise(r => setTimeout(r, 300));
-        const poll = await fetch(`/api/v1/orders/${data.saga_id}`);
-        if (poll.ok) {
-          data = await poll.json();
-          setActiveSaga(data);   // the graph updates live as steps complete
-        }
+      setRevealed(0);
+      setRestored(false);
+      setActive({ amount, product, qty, scenario: pick, recorded: false, saga: first, events: [] });
+      const deadline = Date.now() + 10 * 60 * 1000;
+      for (;;) {
+        await sleep(400);
+        const [saga, events] = await Promise.all([
+          getJson(`/api/v1/orders/${first.saga_id}`), getJson(`/api/v1/events/${first.saga_id}`)]);
+        setActive((a) => ({ ...a, saga, events }));
+        if (isTerminal(saga.status) || Date.now() > deadline) break;
       }
-
-      setActiveSaga(data);
-      setOrders(prev => [data, ...prev]);
-
-      if (data.status === 'COMPLETED') {
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      }
-    } catch (err) {
-      console.error('Order Saga placement error:', err);
-      const errSaga = {
-        saga_id: 'ERR-' + Date.now(),
-        saga_name: 'place_order',
-        status: 'FAILED',
-        payload: orderPayload,
-        step_results: {
-          ORCHESTRATOR: { status: 'failed', error: err.message }
-        }
-      };
-      setActiveSaga(errSaga);
-      setOrders(prev => [errSaga, ...prev]);
+    } catch (e) {
+      setError(`Order failed to send (${e.message}). Is the backend running?`);
     } finally {
-      setIsPlacingOrder(false);
+      running.current = false;
     }
   };
 
+  const busy = active && !storyDone;
+  const shown = active ? active.events.slice(0, revealed) : [];
+  const parked = !!active && active.saga.status === 'COMPENSATING' && (active.saga.compensation_rounds || 0) >= 1
+    && shown.some((e) => e.event_type === 'COMPENSATION_DEFERRED');
+  const vd = storyDone || parked ? verdict(active.saga, active.events, active.amount) : null;
+  const down = Object.values(health).some((x) => x === false);
+
   return (
-    <div className="notion-wrapper">
-      {/* Top Floating Notion Navigation Bar */}
-      <div className="notion-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--text-secondary)' }}>
-          <span>Workspace</span>
-          <span>/</span>
-          <span>Distributed Order Processing Platform</span>
-          <span>/</span>
-          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>🛍️ Live Saga Monitor</span>
+    <div className="app">
+      <header className="bar">
+        <a className="mark" href="https://jusjos.com" target="_top" title="jusjos.com">JJ</a>
+        <div className="ttl"><b>Order Saga</b><span>C++17 · Postgres · 5 services</span></div>
+        <div className="health" title="Live service health">
+          {[['engine', 'Engine'], ...STATIONS.map((s) => [s.svc, s.name])].map(([k, n]) => (
+            <span key={k} className={health[k] === false ? 'off' : health[k] ? 'on' : ''}>{n}</span>
+          ))}
         </div>
+        <button className={`tgl ${tech ? 'on' : ''}`} onClick={() => setTech((t) => !t)}>Internals</button>
+        <a className="real" href={REPO} target="_blank" rel="noreferrer">Code ↗</a>
+      </header>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button className="notion-btn" onClick={toggleTheme} style={{ padding: '4px 10px', fontSize: 13 }}>
-            {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
-            <span>{theme === 'light' ? 'Dark' : 'Light'} Mode</span>
-          </button>
-        </div>
-      </div>
+      <section className="hero">
+        <h1 className="disp big">Break an order<span className="dot">.</span><br />
+          <span className="o">Watch it</span> <span className="rot">undo</span> itself<span className="dot">.</span></h1>
+        <p className="sub">Every order needs four systems to agree. When one fails halfway, the rest roll back.</p>
+      </section>
 
-      {/* Notion Cover Image */}
-      <div className="notion-cover"></div>
+      {down && <p className="banner">Backend offline. Run <code>.\run_platform.ps1 -Chaos</code> and refresh.</p>}
 
-      {/* Main Notion Page */}
-      <main className="notion-page">
-        {/* Page Icon */}
-        <div className="notion-icon-wrapper" title="Click icon to switch emoji">
-          🛍️
-        </div>
-
-        {/* Page Title */}
-        <h1 className="notion-title">Distributed Order Processing Platform</h1>
-        <div style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 20 }}>
-          High-performance distributed transaction engine built with C++20 microservices, PostgreSQL 18, and Redis.
-        </div>
-
-        {/* Notion Page Properties */}
-        <div className="notion-properties">
-          <div className="notion-prop-item">
-            <span className="notion-prop-label"><Layers size={14} /> Architecture</span>
-            <span className="notion-tag blue">Choreographed & Orchestrated Saga</span>
+      <main className="grid">
+        <aside className="ctl">
+          <div className="blk">
+            <p className="lbl"><i>01</i> Break something</p>
+            <div className="chips">
+              {SCENARIOS.map((s) => (
+                <button key={s.id} className={`chip ${scenario === s.id ? 'on' : ''}`} onClick={() => setScenario(s.id)}
+                  disabled={busy || (s.id !== 'normal' && chaosOn === false)}>{s.title}</button>
+              ))}
+            </div>
+            <p className="note">{pick.expect}</p>
           </div>
-          <div className="notion-prop-item">
-            <span className="notion-prop-label"><Database size={14} /> Persistence</span>
-            <span className="notion-tag green">PostgreSQL 18 + Redis 5</span>
+
+          <div className="blk">
+            <p className="lbl"><i>02</i> Order</p>
+            <div className="prods">
+              {PRODUCTS.map((p) => (
+                <button key={p.id} className={`prod ${productId === p.id ? 'on' : ''}`} onClick={() => setProductId(p.id)} disabled={busy}>
+                  <b>{p.name}</b><span>{usd(p.price)}</span><i>{stock[p.id] ?? '–'} left</i>
+                </button>
+              ))}
+            </div>
+            <div className="buy">
+              <div className="qty">
+                <button onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={busy} aria-label="Less">−</button>
+                <b>{qty}</b>
+                <button onClick={() => setQty((q) => q + 1)} disabled={busy} aria-label="More">+</button>
+              </div>
+              <button className="go" onClick={placeOrder} disabled={busy}>
+                {busy ? 'Running…' : <>Place order <b>{usd(product.price * qty)}</b></>}
+              </button>
+            </div>
+            {error && <p className="err">{error}</p>}
           </div>
-          <div className="notion-prop-item">
-            <span className="notion-prop-label"><Cpu size={14} /> Core Runtime</span>
-            <span className="notion-tag purple">Native C++20 Microservices</span>
-          </div>
-          <div className="notion-prop-item">
-            <span className="notion-prop-label"><ShieldCheck size={14} /> Patterns</span>
-            <span className="notion-tag yellow">Circuit Breakers & Exponential Backoff</span>
-          </div>
-        </div>
+        </aside>
 
-        {/* Notion Callout Banner */}
-        <div className="notion-callout">
-          <div className="notion-callout-icon">💡</div>
-          <div>
-            <strong>Interactive Saga Workflow Engine:</strong> Select any product from the catalog below to place an order.
-            The page sends a real-time request to the C++ <code>saga-engine</code> on <code>port 8080</code>, which orchestrates inventory reservation, double-entry payment ledger charging, shipping scheduling, and notification delivery across 5 isolated microservices.
-          </div>
-        </div>
-
-        {/* Live Microservices Discovery & Health Bar */}
-        <ServiceHealthBar />
-
-        {/* Live Saga Workflow Graph Visualizer */}
-        <SagaGraph activeSaga={activeSaga} isPlacingOrder={isPlacingOrder} />
-
-        {/* Notion Product Catalog Database View */}
-        <ProductCatalog onPlaceOrder={handlePlaceOrder} isPlacingOrder={isPlacingOrder} />
-
-        {/* Notion Order Audit Log Database */}
-        <OrderHistory orders={orders} />
+        <section className="watch">
+          <p className="lbl"><i>03</i> Watch</p>
+          {active ? (
+            <Journey active={active} shown={shown} verdict={vd} parked={parked} restored={restored} tech={tech}
+              onSkip={() => setRevealed(active.events.length)}
+              onRestore={() => { setChaos({}); setRestored(true); }} />
+          ) : (
+            <div className="idle">
+              <div className="stations ghost">{STATIONS.map((s, i) => <div key={s.id} className="st"><span className="n">0{i + 1}</span><b>{s.name}</b><span className="s">Waiting</span></div>)}</div>
+              <p>Pick what breaks, place an order, watch it play out here.</p>
+            </div>
+          )}
+        </section>
       </main>
+
+      {orders.length > 0 && (
+        <section className="hist">
+          <p className="lbl">Your orders <span className="g">· click to replay · stock only drops for placed orders</span></p>
+          <ul>
+            {orders.map((o) => {
+              const ov = verdict(o.saga, o.events, o.amount);
+              return (
+                <li key={o.saga.saga_id} className={ov?.tone} onClick={() => { if (!busy) { setActive(o); setRevealed(o.events.length); } }}>
+                  <b>{o.product.name} ×{o.qty}</b>
+                  <span>broke: {o.scenario.title.toLowerCase()}</span>
+                  <em>{ov?.title}</em>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      <footer className="foot">
+        {tech
+          ? <>Orchestrated saga · 202 + Idempotency-Key · Postgres SKIP LOCKED leases · per-step checkpoints · idempotent, fenced participants · unknown outcomes compensated. Story replayed from <code>/api/v1/events</code>.</>
+          : <>Real orders on a real backend, replayed slowly so you can read them.</>}
+        {' '}<a href={REPO} target="_blank" rel="noreferrer">Design notes ↗</a>
+      </footer>
     </div>
   );
 }

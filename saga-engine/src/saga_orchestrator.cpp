@@ -288,6 +288,7 @@ StepOutcome SagaOrchestrator::execute_step(SagaInstance& instance, const SagaSte
                 }
                 // 5xx / no response = transient: throw so retry_with_backoff + circuit breaker kick in.
                 if (resp.status == 0 || resp.status >= 500) {
+                    emit(instance, step.step_name, "STEP_ATTEMPT_FAILED", {{"http_status", resp.status}});   // visible retries
                     throw std::runtime_error(step.step_name + " transient failure (HTTP " +
                                              std::to_string(resp.status) + ")");
                 }
@@ -364,6 +365,7 @@ bool SagaOrchestrator::execute_compensation(SagaInstance& instance, const SagaSt
 
             auto resp = client.post(step.compensation_endpoint, req_body);
             if (!resp.success()) {
+                emit(instance, step.step_name, "COMPENSATION_ATTEMPT_FAILED", {{"http_status", resp.status}});
                 throw std::runtime_error(step.compensation_endpoint + " returned HTTP " + std::to_string(resp.status));
             }
             return true;
