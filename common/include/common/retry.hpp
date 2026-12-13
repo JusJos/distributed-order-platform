@@ -82,7 +82,7 @@ auto retry_with_backoff(F&& func, RetryConfig config = {},
             );
 
             // Cap at max_delay
-            delay_ms = std::min(delay_ms, config.max_delay.count());
+            delay_ms = std::min<long long>(delay_ms, config.max_delay.count());   // rep is long on Linux, long long on Windows
 
             // Add jitter: random value between 0 and delay/4
             std::uniform_int_distribution<long long> jitter_dist(0, delay_ms / 4);

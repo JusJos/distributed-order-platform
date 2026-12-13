@@ -6,6 +6,7 @@
 #include <string>
 #include <optional>
 #include <chrono>
+#include <ctime>
 #include <stdexcept>
 #include <nlohmann/json.hpp>
 
@@ -60,7 +61,7 @@ public:
         auto now = std::chrono::system_clock::now();
         auto time_t = std::chrono::system_clock::to_time_t(now);
         char buf[64];
-        std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&time_t));
+        std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", utc(time_t));
         created_at_ = buf;
         updated_at_ = buf;
     }
@@ -165,11 +166,21 @@ private:
     std::string created_at_;
     std::string updated_at_;
 
+    // Thread-safe gmtime (std::gmtime returns a shared static buffer on POSIX).
+    static const std::tm* utc(std::time_t t) {
+        thread_local std::tm tm{};
+#ifdef _WIN32
+        gmtime_s(&tm, &t);
+#else
+        gmtime_r(&t, &tm);
+#endif
+        return &tm;
+    }
     void touch() {
         auto now = std::chrono::system_clock::now();
         auto time_t = std::chrono::system_clock::to_time_t(now);
         char buf[64];
-        std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&time_t));
+        std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", utc(time_t));
         updated_at_ = buf;
     }
 };
