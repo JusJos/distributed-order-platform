@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { STATIONS, SCENARIOS, isTerminal, narrate, sameLine, verdict } from './story';
 import { Journey } from './components/Journey';
+import { detectLive, liveApi, replayApi } from './api';
 
 const PRODUCTS = [
   { id: 'b1000000-0000-0000-0000-000000000001', name: 'MacBook Pro 16"', price: 2499.0 },
@@ -14,9 +15,6 @@ const SERVICES = STATIONS.map((s) => s.svc);
 const REVEAL_MS = 650; // the real run takes ~50 ms; replay it at reading speed
 
 const usd = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
-const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
-const postJson = (url, body, headers = {}) =>
-  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default function App() {
@@ -33,25 +31,29 @@ export default function App() {
   const [error, setError] = useState('');
   const [restored, setRestored] = useState(false);
   const running = useRef(false);
+  const api = useRef(null);
+  const [mode, setMode] = useState(null); // 'live' | 'replay'
 
   const product = PRODUCTS.find((p) => p.id === productId);
   const pick = SCENARIOS.find((s) => s.id === scenario);
 
   const refreshStock = () => PRODUCTS.forEach((p) =>
-    getJson(`/svc/inventory/inventory/stock/${p.id}`).then((j) => setStock((s) => ({ ...s, [p.id]: j.available }))).catch(() => {}));
+    api.current?.stock(p.id).then((v) => setStock((s) => ({ ...s, [p.id]: v }))).catch(() => {}));
 
+  // Live backend if one answers, otherwise replay recorded real runs (static hosting).
   useEffect(() => {
-    const check = async () => {
-      const h = {};
-      await Promise.all([['engine', '/health'], ...SERVICES.map((s) => [s, `/svc/${s}/health`])].map(async ([k, url]) => {
-        try { h[k] = (await fetch(url)).ok; } catch { h[k] = false; }
-      }));
-      setHealth(h);
-    };
-    check(); refreshStock();
-    getJson('/svc/payment/chaos').then(() => setChaosOn(true)).catch(() => setChaosOn(false));
-    const t = setInterval(check, 5000);
-    return () => clearInterval(t);
+    let t, dead = false;
+    detectLive().then((live) => {
+      if (dead) return;
+      const a = live ? liveApi(SERVICES) : replayApi(SERVICES);
+      api.current = a;
+      setMode(live ? 'live' : 'replay');
+      const check = () => a.health().then(setHealth);
+      check(); refreshStock();
+      a.chaosAvailable().then(setChaosOn);
+      t = setInterval(check, 5000);
+    });
+    return () => { dead = true; clearInterval(t); };
   }, []);
 
   // Reveal one line at a time. Keyed on the event count, not the polled object, so polling
@@ -75,22 +77,18 @@ export default function App() {
       confetti({ particleCount: 70, spread: 60, origin: { x: 0.7, y: 0.6 }, colors: ['#2383e2', '#448361', '#cb912f', '#d44c47'] });
   }, [storyDone]);
 
-  const setChaos = (cfg) => Promise.all(SERVICES.map((s) =>
-    postJson(`/svc/${s}/chaos`, { fail_rate: 0, reject_rate: 0, latency_ms: 0, fail_next: 0, ...(cfg[s] || {}) })));
+  const setChaos = (cfg) => api.current.setChaos(cfg);
 
   const placeOrder = async () => {
-    if (running.current) return;
+    if (running.current || !api.current) return;
     setError('');
     if (scenario !== 'normal' && !chaosOn) { setError('Failure switches are off. Start the backend with -Chaos.'); return; }
     running.current = true;
     try {
       if (chaosOn) await setChaos(pick.chaos);
       const amount = product.price * qty;
-      const res = await postJson('/api/v1/orders',
-        { customer_id: CUSTOMER, amount, items: [{ product_id: product.id, quantity: qty }] },
-        { 'Idempotency-Key': crypto.randomUUID() });
-      const first = await res.json();
-      if (!res.ok) throw new Error(first.error || `HTTP ${res.status}`);
+      const first = await api.current.placeOrder(
+        { customer_id: CUSTOMER, amount, items: [{ product_id: product.id, quantity: qty }] }, scenario);
 
       setRevealed(0);
       setRestored(false);
@@ -98,8 +96,7 @@ export default function App() {
       const deadline = Date.now() + 10 * 60 * 1000;
       for (;;) {
         await sleep(400);
-        const [saga, events] = await Promise.all([
-          getJson(`/api/v1/orders/${first.saga_id}`), getJson(`/api/v1/events/${first.saga_id}`)]);
+        const { saga, events } = await api.current.poll(first.saga_id);
         setActive((a) => ({ ...a, saga, events }));
         if (isTerminal(saga.status) || Date.now() > deadline) break;
       }
@@ -122,6 +119,7 @@ export default function App() {
       <header className="bar">
         <a className="mark" href="https://jusjos.com" target="_top" title="jusjos.com">JJ</a>
         <div className="ttl"><b>Order Saga</b><span>C++17 · Postgres · 5 services</span></div>
+        {mode === 'replay' && <span className="rec" title="No live backend here. These are real runs recorded from the C++ backend.">Recorded runs</span>}
         <div className="health" title="Live service health">
           {[['engine', 'Engine'], ...STATIONS.map((s) => [s.svc, s.name])].map(([k, n]) => (
             <span key={k} className={health[k] === false ? 'off' : health[k] ? 'on' : ''}>{n}</span>
@@ -167,7 +165,7 @@ export default function App() {
                 <b>{qty}</b>
                 <button onClick={() => setQty((q) => q + 1)} disabled={busy} aria-label="More">+</button>
               </div>
-              <button className="go" onClick={placeOrder} disabled={busy}>
+              <button className="go" onClick={placeOrder} disabled={busy || !mode}>
                 {busy ? 'Running…' : <>Place order <b>{usd(product.price * qty)}</b></>}
               </button>
             </div>
@@ -211,7 +209,9 @@ export default function App() {
       <footer className="foot">
         {tech
           ? <>Orchestrated saga · 202 + Idempotency-Key · Postgres SKIP LOCKED leases · per-step checkpoints · idempotent, fenced participants · unknown outcomes compensated. Story replayed from <code>/api/v1/events</code>.</>
-          : <>Real orders on a real backend, replayed slowly so you can read them.</>}
+          : mode === 'replay'
+            ? <>Real runs recorded from the C++ backend, replayed slowly so you can read them. Clone it to run it live.</>
+            : <>Real orders on a real backend, replayed slowly so you can read them.</>}
         {' '}<a href={REPO} target="_blank" rel="noreferrer">Design notes ↗</a>
       </footer>
     </div>

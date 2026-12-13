@@ -83,7 +83,7 @@ Fault injection: `CHAOS_ENABLED=1 docker compose up`, then
 
 **Windows, without Docker:** build with CMake + Ninja (MinGW-w64 UCRT64), run `.\run_platform.ps1 -Chaos`, then `.\scripts\verify_saga.ps1`.
 
-**Demo UI:** `cd frontend && npm install && npm run dev`, then open http://localhost:3000 (backend started with `-Chaos`). Pick what breaks (no stock, card declined, courier refuses, payment glitch, payment down), place an order, and watch each step run and roll back in plain language. Switch on *Internals* to see the raw saga events.
+**Demo UI:** `cd frontend && npm install && npm run dev`, then open http://localhost:3000 (backend started with `-Chaos`). Pick what breaks (no stock, card declined, courier refuses, payment glitch, payment down), place an order, and watch each step run and roll back in plain language. Switch on *Internals* to see the raw saga events. With no backend reachable (e.g. a static host), the UI replays real runs recorded by `node scripts/record_demo.mjs`.
 
 ## API
 

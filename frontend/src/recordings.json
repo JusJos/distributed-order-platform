@@ -1,0 +1,1051 @@
+{
+ "recorded_at": "2026-12-13T17:34:07.483Z",
+ "stock": {
+  "b1000000-0000-0000-0000-000000000001": 33,
+  "b2000000-0000-0000-0000-000000000002": 195,
+  "b3000000-0000-0000-0000-000000000003": 149
+ },
+ "runs": {
+  "normal": {
+   "saga": {
+    "compensate_failed_step": false,
+    "compensation_rounds": 0,
+    "created_at": "2026-12-13 23:03:59.652532+05:30",
+    "current_step_index": 4,
+    "payload": {
+     "amount": 398,
+     "customer_id": "c0000000-0000-0000-0000-000000000001",
+     "items": [
+      {
+       "product_id": "b2000000-0000-0000-0000-000000000002",
+       "quantity": 1
+      }
+     ]
+    },
+    "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+    "saga_name": "place_order",
+    "status": "COMPLETED",
+    "step_results": {
+     "PROCESS_PAYMENT": {
+      "payment_id": "323bf882-1b37-4f16-8460-47817b415ba0",
+      "status": "charged"
+     },
+     "RESERVE_INVENTORY": {
+      "order_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+      "reservation_ids": [
+       "40fdc507-2986-445f-bebf-0cea1209add8"
+      ],
+      "status": "reserved"
+     },
+     "SCHEDULE_SHIPPING": {
+      "shipment_id": "d3ca80f8-be7f-4d1e-b1cb-9198adfef93c",
+      "status": "scheduled",
+      "tracking_number": "DOPP-5ZY4HSUI"
+     },
+     "SEND_NOTIFICATION": {
+      "notification_id": "NOTIF-41",
+      "status": "sent"
+     }
+    },
+    "updated_at": "2026-12-13 23:03:59.853321+05:30",
+    "version": 1
+   },
+   "events": [
+    {
+     "created_at": "2026-12-13 23:03:59.660042+05:30",
+     "event_id": "b4245d1b-91fb-41fc-8f2c-daecb6d0824b",
+     "event_type": "SAGA_STARTED",
+     "payload": {
+      "amount": 398,
+      "customer_id": "c0000000-0000-0000-0000-000000000001",
+      "items": [
+       {
+        "product_id": "b2000000-0000-0000-0000-000000000002",
+        "quantity": 1
+       }
+      ]
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.660051+05:30",
+     "event_id": "3150c56f-14ea-4061-9dee-24e9633eb408",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/inventory/reserve",
+      "step_index": 0
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.67861+05:30",
+     "event_id": "7b8688fb-cab8-4200-84ed-6b3fa9ad1760",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "order_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+      "reservation_ids": [
+       "40fdc507-2986-445f-bebf-0cea1209add8"
+      ],
+      "status": "reserved"
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.681631+05:30",
+     "event_id": "c8f96eb3-160b-4049-bf0e-4700fb3800ce",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/payment/charge",
+      "step_index": 1
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.760777+05:30",
+     "event_id": "686e9033-7a02-439e-9bef-f5c8dc1acf95",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "payment_id": "323bf882-1b37-4f16-8460-47817b415ba0",
+      "status": "charged"
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.762568+05:30",
+     "event_id": "dcde1f54-37f7-476c-8080-77034e961362",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/shipping/schedule",
+      "step_index": 2
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "SCHEDULE_SHIPPING"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.838406+05:30",
+     "event_id": "bfec0c4e-634c-4e28-993d-da219f69a63c",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "shipment_id": "d3ca80f8-be7f-4d1e-b1cb-9198adfef93c",
+      "status": "scheduled",
+      "tracking_number": "DOPP-5ZY4HSUI"
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "SCHEDULE_SHIPPING"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.839949+05:30",
+     "event_id": "613ccde6-0738-4166-91ff-a17a3296799b",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/notification/send",
+      "step_index": 3
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "SEND_NOTIFICATION"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.853092+05:30",
+     "event_id": "5e136f78-6618-4527-abbd-ddede4c0c5f8",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "notification_id": "NOTIF-41",
+      "status": "sent"
+     },
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "SEND_NOTIFICATION"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.853241+05:30",
+     "event_id": "77ffa994-1f9b-4feb-b436-0f54adebc7b1",
+     "event_type": "SAGA_COMPLETED",
+     "payload": {},
+     "saga_id": "34b2d128-6289-4469-9632-0baffadeda9b",
+     "step_name": "ORCHESTRATOR"
+    }
+   ]
+  },
+  "no_stock": {
+   "saga": {
+    "compensate_failed_step": false,
+    "compensation_rounds": 0,
+    "created_at": "2026-12-13 23:03:59.927308+05:30",
+    "current_step_index": 0,
+    "payload": {
+     "amount": 398,
+     "customer_id": "c0000000-0000-0000-0000-000000000001",
+     "items": [
+      {
+       "product_id": "b2000000-0000-0000-0000-000000000002",
+       "quantity": 1
+      }
+     ]
+    },
+    "saga_id": "93bd80fc-8a8b-4c5c-9f13-bed4c4cacdde",
+    "saga_name": "place_order",
+    "status": "COMPENSATED",
+    "step_results": {
+     "RESERVE_INVENTORY": {
+      "failed": true,
+      "http_status": 409,
+      "outcome": "REJECTED",
+      "response": {
+       "error": "chaos: injected failure",
+       "status": "failed"
+      }
+     }
+    },
+    "updated_at": "2026-12-13 23:03:59.946233+05:30",
+    "version": 1
+   },
+   "events": [
+    {
+     "created_at": "2026-12-13 23:03:59.931933+05:30",
+     "event_id": "37daaf76-53bc-4cc8-96d9-ce0e1825dced",
+     "event_type": "SAGA_STARTED",
+     "payload": {
+      "amount": 398,
+      "customer_id": "c0000000-0000-0000-0000-000000000001",
+      "items": [
+       {
+        "product_id": "b2000000-0000-0000-0000-000000000002",
+        "quantity": 1
+       }
+      ]
+     },
+     "saga_id": "93bd80fc-8a8b-4c5c-9f13-bed4c4cacdde",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.931942+05:30",
+     "event_id": "4e2ea6f6-25d0-47fb-9f75-462e982d1fa8",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/inventory/reserve",
+      "step_index": 0
+     },
+     "saga_id": "93bd80fc-8a8b-4c5c-9f13-bed4c4cacdde",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.942986+05:30",
+     "event_id": "14ab951e-5456-4df6-9bbc-dea3d1e5c6a2",
+     "event_type": "STEP_FAILED",
+     "payload": {
+      "outcome": "REJECTED",
+      "step_index": 0
+     },
+     "saga_id": "93bd80fc-8a8b-4c5c-9f13-bed4c4cacdde",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.94314+05:30",
+     "event_id": "7394f4d4-b940-4178-8d34-f9bab43587ec",
+     "event_type": "COMPENSATION_STARTED",
+     "payload": {
+      "failed_step_index": 0,
+      "includes_failed_step": false
+     },
+     "saga_id": "93bd80fc-8a8b-4c5c-9f13-bed4c4cacdde",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:03:59.946178+05:30",
+     "event_id": "7ac4e1ec-81a0-4fbd-9568-7706de8a214b",
+     "event_type": "SAGA_COMPENSATED",
+     "payload": {},
+     "saga_id": "93bd80fc-8a8b-4c5c-9f13-bed4c4cacdde",
+     "step_name": "ORCHESTRATOR"
+    }
+   ]
+  },
+  "declined": {
+   "saga": {
+    "compensate_failed_step": false,
+    "compensation_rounds": 0,
+    "created_at": "2026-12-13 23:04:00.195615+05:30",
+    "current_step_index": 1,
+    "payload": {
+     "amount": 398,
+     "customer_id": "c0000000-0000-0000-0000-000000000001",
+     "items": [
+      {
+       "product_id": "b2000000-0000-0000-0000-000000000002",
+       "quantity": 1
+      }
+     ]
+    },
+    "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+    "saga_name": "place_order",
+    "status": "COMPENSATED",
+    "step_results": {
+     "PROCESS_PAYMENT": {
+      "failed": true,
+      "http_status": 409,
+      "outcome": "REJECTED",
+      "response": {
+       "error": "chaos: injected failure",
+       "status": "failed"
+      }
+     },
+     "RESERVE_INVENTORY": {
+      "order_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+      "reservation_ids": [
+       "34eed95c-1c1e-426e-9674-e184b9d27b6a"
+      ],
+      "status": "reserved"
+     }
+    },
+    "updated_at": "2026-12-13 23:04:00.243961+05:30",
+    "version": 1
+   },
+   "events": [
+    {
+     "created_at": "2026-12-13 23:04:00.199026+05:30",
+     "event_id": "d1627b69-998c-42a7-8519-ad74a44db79d",
+     "event_type": "SAGA_STARTED",
+     "payload": {
+      "amount": 398,
+      "customer_id": "c0000000-0000-0000-0000-000000000001",
+      "items": [
+       {
+        "product_id": "b2000000-0000-0000-0000-000000000002",
+        "quantity": 1
+       }
+      ]
+     },
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.199033+05:30",
+     "event_id": "6ebaa2ac-9d38-4bdd-9aea-43c5727caedc",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/inventory/reserve",
+      "step_index": 0
+     },
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.21846+05:30",
+     "event_id": "97ee78cd-ebe8-4cf1-9664-0121dcb13f90",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "order_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+      "reservation_ids": [
+       "34eed95c-1c1e-426e-9674-e184b9d27b6a"
+      ],
+      "status": "reserved"
+     },
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.22047+05:30",
+     "event_id": "efc16b78-9846-4dcf-85f1-16eeede52a64",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/payment/charge",
+      "step_index": 1
+     },
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.234501+05:30",
+     "event_id": "91a21c27-44a8-4ff6-985d-320a7b9c31ff",
+     "event_type": "STEP_FAILED",
+     "payload": {
+      "outcome": "REJECTED",
+      "step_index": 1
+     },
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.234686+05:30",
+     "event_id": "ecb2e0e4-dca0-413c-a04f-cb25e1672d62",
+     "event_type": "COMPENSATION_STARTED",
+     "payload": {
+      "failed_step_index": 1,
+      "includes_failed_step": false
+     },
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.236303+05:30",
+     "event_id": "6383b218-e041-44b1-b291-6f971b26e462",
+     "event_type": "COMPENSATION_STEP_STARTED",
+     "payload": {},
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.241742+05:30",
+     "event_id": "b9318f1d-6833-496d-b2cc-09fc4ae1ebaf",
+     "event_type": "COMPENSATION_STEP_COMPLETED",
+     "payload": {},
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.243915+05:30",
+     "event_id": "1a2c2e70-174c-4190-9640-c464b7f86510",
+     "event_type": "SAGA_COMPENSATED",
+     "payload": {},
+     "saga_id": "fe21ef43-5b64-4f74-b8a2-0f5023b52d47",
+     "step_name": "ORCHESTRATOR"
+    }
+   ]
+  },
+  "courier": {
+   "saga": {
+    "compensate_failed_step": false,
+    "compensation_rounds": 0,
+    "created_at": "2026-12-13 23:04:00.464244+05:30",
+    "current_step_index": 2,
+    "payload": {
+     "amount": 398,
+     "customer_id": "c0000000-0000-0000-0000-000000000001",
+     "items": [
+      {
+       "product_id": "b2000000-0000-0000-0000-000000000002",
+       "quantity": 1
+      }
+     ]
+    },
+    "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+    "saga_name": "place_order",
+    "status": "COMPENSATED",
+    "step_results": {
+     "PROCESS_PAYMENT": {
+      "payment_id": "f7b59258-030d-4679-bb26-8eafe1c13441",
+      "status": "charged"
+     },
+     "RESERVE_INVENTORY": {
+      "order_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+      "reservation_ids": [
+       "691cf2c0-a7f9-4a58-a75b-0f17dc3af9c6"
+      ],
+      "status": "reserved"
+     },
+     "SCHEDULE_SHIPPING": {
+      "failed": true,
+      "http_status": 409,
+      "outcome": "REJECTED",
+      "response": {
+       "error": "chaos: injected failure",
+       "status": "failed"
+      }
+     }
+    },
+    "updated_at": "2026-12-13 23:04:00.495563+05:30",
+    "version": 1
+   },
+   "events": [
+    {
+     "created_at": "2026-12-13 23:04:00.467517+05:30",
+     "event_id": "9c58cf2a-94ee-4825-ae54-1b21a6202ea8",
+     "event_type": "SAGA_STARTED",
+     "payload": {
+      "amount": 398,
+      "customer_id": "c0000000-0000-0000-0000-000000000001",
+      "items": [
+       {
+        "product_id": "b2000000-0000-0000-0000-000000000002",
+        "quantity": 1
+       }
+      ]
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.467533+05:30",
+     "event_id": "42a6ba55-e7f5-4c2a-a81c-a45dce53b1ba",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/inventory/reserve",
+      "step_index": 0
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.471061+05:30",
+     "event_id": "ae361771-cfab-429e-a3f5-bee1d024f39d",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "order_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+      "reservation_ids": [
+       "691cf2c0-a7f9-4a58-a75b-0f17dc3af9c6"
+      ],
+      "status": "reserved"
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.472605+05:30",
+     "event_id": "80b48883-87cb-4a1a-9b54-fa02f6a196ef",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/payment/charge",
+      "step_index": 1
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.47734+05:30",
+     "event_id": "9e653d0d-af76-4ae1-aa9a-99fa75c9311f",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "payment_id": "f7b59258-030d-4679-bb26-8eafe1c13441",
+      "status": "charged"
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.479032+05:30",
+     "event_id": "0e8fa871-b8d5-4ddc-945c-da693803b1b6",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/shipping/schedule",
+      "step_index": 2
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "SCHEDULE_SHIPPING"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.480159+05:30",
+     "event_id": "6e0f13a9-b776-4f7d-9637-6c8e950ac17f",
+     "event_type": "STEP_FAILED",
+     "payload": {
+      "outcome": "REJECTED",
+      "step_index": 2
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "SCHEDULE_SHIPPING"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.480313+05:30",
+     "event_id": "c661d5e9-33ba-46d7-be85-7dd3bc79db92",
+     "event_type": "COMPENSATION_STARTED",
+     "payload": {
+      "failed_step_index": 2,
+      "includes_failed_step": false
+     },
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.483109+05:30",
+     "event_id": "daf7be8d-6e19-4f6b-95ad-168edab61ff2",
+     "event_type": "COMPENSATION_STEP_STARTED",
+     "payload": {},
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.487177+05:30",
+     "event_id": "18e1e672-b77f-47fb-b238-222b221d1fc3",
+     "event_type": "COMPENSATION_STEP_COMPLETED",
+     "payload": {},
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.49043+05:30",
+     "event_id": "35bcaa01-4c2a-498c-8077-d790477f365e",
+     "event_type": "COMPENSATION_STEP_STARTED",
+     "payload": {},
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.493798+05:30",
+     "event_id": "1829119f-4ce3-470a-87e5-3f00c0f0f891",
+     "event_type": "COMPENSATION_STEP_COMPLETED",
+     "payload": {},
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.495504+05:30",
+     "event_id": "4482e318-4ac9-4219-af61-946886288d25",
+     "event_type": "SAGA_COMPENSATED",
+     "payload": {},
+     "saga_id": "c84847af-7b80-4c3e-847c-b168d6265c38",
+     "step_name": "ORCHESTRATOR"
+    }
+   ]
+  },
+  "glitch": {
+   "saga": {
+    "compensate_failed_step": false,
+    "compensation_rounds": 0,
+    "created_at": "2026-12-13 23:04:00.72895+05:30",
+    "current_step_index": 4,
+    "payload": {
+     "amount": 398,
+     "customer_id": "c0000000-0000-0000-0000-000000000001",
+     "items": [
+      {
+       "product_id": "b2000000-0000-0000-0000-000000000002",
+       "quantity": 1
+      }
+     ]
+    },
+    "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+    "saga_name": "place_order",
+    "status": "COMPLETED",
+    "step_results": {
+     "PROCESS_PAYMENT": {
+      "payment_id": "c82e3b47-dfd9-467e-be3f-9fb518178be7",
+      "status": "charged"
+     },
+     "RESERVE_INVENTORY": {
+      "order_id": "988903b2-7866-45f0-8961-1449c04e1693",
+      "reservation_ids": [
+       "bf81a0f6-891f-4b6c-90e7-4bfd136a78ba"
+      ],
+      "status": "reserved"
+     },
+     "SCHEDULE_SHIPPING": {
+      "shipment_id": "732f78d2-d756-4352-95f7-795661c81b20",
+      "status": "scheduled",
+      "tracking_number": "DOPP-YKHTPFPN"
+     },
+     "SEND_NOTIFICATION": {
+      "notification_id": "NOTIF-41",
+      "status": "sent"
+     }
+    },
+    "updated_at": "2026-12-13 23:04:01.13754+05:30",
+    "version": 1
+   },
+   "events": [
+    {
+     "created_at": "2026-12-13 23:04:00.731988+05:30",
+     "event_id": "042f70c9-b070-456e-a3ef-d05c6770547c",
+     "event_type": "SAGA_STARTED",
+     "payload": {
+      "amount": 398,
+      "customer_id": "c0000000-0000-0000-0000-000000000001",
+      "items": [
+       {
+        "product_id": "b2000000-0000-0000-0000-000000000002",
+        "quantity": 1
+       }
+      ]
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.732007+05:30",
+     "event_id": "63a79462-babe-4d42-b474-022698a78af4",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/inventory/reserve",
+      "step_index": 0
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.735796+05:30",
+     "event_id": "f3375b9f-b5d0-4a0c-a37b-040cba025e38",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "order_id": "988903b2-7866-45f0-8961-1449c04e1693",
+      "reservation_ids": [
+       "bf81a0f6-891f-4b6c-90e7-4bfd136a78ba"
+      ],
+      "status": "reserved"
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.737512+05:30",
+     "event_id": "59bb82c0-8609-4045-bac6-5fb1e503fbe3",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/payment/charge",
+      "step_index": 1
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.748242+05:30",
+     "event_id": "2c3c6118-8237-433b-9c95-32513d7e987a",
+     "event_type": "STEP_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:00.866567+05:30",
+     "event_id": "e599f743-d0dc-43ba-b7c6-b60d3fb7c820",
+     "event_type": "STEP_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.101816+05:30",
+     "event_id": "feef3d10-9991-46b1-9bf0-0719e23a6474",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "payment_id": "c82e3b47-dfd9-467e-be3f-9fb518178be7",
+      "status": "charged"
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.103281+05:30",
+     "event_id": "36f75bce-8996-4b8c-992e-5b51f309b668",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/shipping/schedule",
+      "step_index": 2
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "SCHEDULE_SHIPPING"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.120243+05:30",
+     "event_id": "8f5fd0cd-d74f-4001-92f5-3d4ce4dd8c2e",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "shipment_id": "732f78d2-d756-4352-95f7-795661c81b20",
+      "status": "scheduled",
+      "tracking_number": "DOPP-YKHTPFPN"
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "SCHEDULE_SHIPPING"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.122463+05:30",
+     "event_id": "52606d30-f442-418e-977f-06e194f8993d",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/notification/send",
+      "step_index": 3
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "SEND_NOTIFICATION"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.137309+05:30",
+     "event_id": "a8b4a324-1142-4285-8315-c93a22de127a",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "notification_id": "NOTIF-41",
+      "status": "sent"
+     },
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "SEND_NOTIFICATION"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.137467+05:30",
+     "event_id": "20850b42-4168-4635-8732-3cacd9eafbcb",
+     "event_type": "SAGA_COMPLETED",
+     "payload": {},
+     "saga_id": "988903b2-7866-45f0-8961-1449c04e1693",
+     "step_name": "ORCHESTRATOR"
+    }
+   ]
+  },
+  "outage": {
+   "saga": {
+    "compensate_failed_step": true,
+    "compensation_rounds": 1,
+    "created_at": "2026-12-13 23:04:01.248981+05:30",
+    "current_step_index": 1,
+    "payload": {
+     "amount": 398,
+     "customer_id": "c0000000-0000-0000-0000-000000000001",
+     "items": [
+      {
+       "product_id": "b2000000-0000-0000-0000-000000000002",
+       "quantity": 1
+      }
+     ]
+    },
+    "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+    "saga_name": "place_order",
+    "status": "COMPENSATED",
+    "step_results": {
+     "PROCESS_PAYMENT": {
+      "error": "PROCESS_PAYMENT transient failure (HTTP 503)",
+      "failed": true,
+      "outcome": "UNKNOWN"
+     },
+     "RESERVE_INVENTORY": {
+      "order_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+      "reservation_ids": [
+       "e2ec058d-37ae-429a-b7ff-11fe49853b86"
+      ],
+      "status": "reserved"
+     }
+    },
+    "updated_at": "2026-12-13 23:04:07.375156+05:30",
+    "version": 1
+   },
+   "events": [
+    {
+     "created_at": "2026-12-13 23:04:01.251629+05:30",
+     "event_id": "18bc3509-bc5b-4223-91c8-6f3c76c4e6ae",
+     "event_type": "SAGA_STARTED",
+     "payload": {
+      "amount": 398,
+      "customer_id": "c0000000-0000-0000-0000-000000000001",
+      "items": [
+       {
+        "product_id": "b2000000-0000-0000-0000-000000000002",
+        "quantity": 1
+       }
+      ]
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.25164+05:30",
+     "event_id": "f85944b3-c27b-4f7f-96c5-bd07919c0888",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/inventory/reserve",
+      "step_index": 0
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.255355+05:30",
+     "event_id": "8f2ba6ea-c730-4492-a3fa-5673987f2eee",
+     "event_type": "STEP_COMPLETED",
+     "payload": {
+      "order_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+      "reservation_ids": [
+       "e2ec058d-37ae-429a-b7ff-11fe49853b86"
+      ],
+      "status": "reserved"
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.257464+05:30",
+     "event_id": "457beec7-acab-4595-a4d5-2a25d63f0da3",
+     "event_type": "STEP_STARTED",
+     "payload": {
+      "endpoint": "/payment/charge",
+      "step_index": 1
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.258373+05:30",
+     "event_id": "44d6b839-5c73-46ea-b21e-33fd820962ca",
+     "event_type": "STEP_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.35952+05:30",
+     "event_id": "e168cea8-301d-4d4b-8944-e9ac37f4753d",
+     "event_type": "STEP_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.588699+05:30",
+     "event_id": "46c02923-32f8-4eb3-9282-8072287d29b5",
+     "event_type": "STEP_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.589281+05:30",
+     "event_id": "da0a8175-7578-4d96-bbe0-436658ad8192",
+     "event_type": "STEP_FAILED",
+     "payload": {
+      "outcome": "UNKNOWN",
+      "step_index": 1
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.589488+05:30",
+     "event_id": "1efc1dad-89bb-42bf-95f5-2653e5954460",
+     "event_type": "COMPENSATION_STARTED",
+     "payload": {
+      "failed_step_index": 1,
+      "includes_failed_step": true
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.591016+05:30",
+     "event_id": "c44a688f-ee84-4af8-be21-effb77d33530",
+     "event_type": "COMPENSATION_STEP_STARTED",
+     "payload": {},
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.59192+05:30",
+     "event_id": "dc1e8c87-fadf-4f3d-8036-872b5180a100",
+     "event_type": "COMPENSATION_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.713438+05:30",
+     "event_id": "38dc4ba1-164e-4572-af1b-750bdee70ca3",
+     "event_type": "COMPENSATION_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:01.963571+05:30",
+     "event_id": "04c43a59-1219-420c-ae34-c8877292ac02",
+     "event_type": "COMPENSATION_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:02.415012+05:30",
+     "event_id": "5c960ae9-e9cc-4bed-8a10-83b7c7c855ab",
+     "event_type": "COMPENSATION_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:03.423292+05:30",
+     "event_id": "4b1acf0e-8bc2-42a5-ba94-374e728b9233",
+     "event_type": "COMPENSATION_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:05.235794+05:30",
+     "event_id": "efde6ff3-fb31-41b0-b2e0-e9b61cdd83e8",
+     "event_type": "COMPENSATION_ATTEMPT_FAILED",
+     "payload": {
+      "http_status": 503
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:05.236116+05:30",
+     "event_id": "7cb83c71-3bcf-49e0-8e29-80e9c61cf1d0",
+     "event_type": "COMPENSATION_STEP_FAILED",
+     "payload": {
+      "round": 1
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:05.236122+05:30",
+     "event_id": "94f96961-f584-418e-831b-fedf26e08165",
+     "event_type": "COMPENSATION_DEFERRED",
+     "payload": {
+      "retry_in_s": 2,
+      "step": "PROCESS_PAYMENT"
+     },
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "ORCHESTRATOR"
+    },
+    {
+     "created_at": "2026-12-13 23:04:07.333772+05:30",
+     "event_id": "42c7456a-8a16-4484-bfe7-faa5fe904946",
+     "event_type": "COMPENSATION_STEP_STARTED",
+     "payload": {},
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:07.339019+05:30",
+     "event_id": "003a0369-8278-43b5-bc89-44f854b38365",
+     "event_type": "COMPENSATION_STEP_COMPLETED",
+     "payload": {},
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "PROCESS_PAYMENT"
+    },
+    {
+     "created_at": "2026-12-13 23:04:07.343437+05:30",
+     "event_id": "5e940dfa-fb89-4dce-a7de-741e142ce8a8",
+     "event_type": "COMPENSATION_STEP_STARTED",
+     "payload": {},
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:07.372455+05:30",
+     "event_id": "1dd85778-b2ec-4b06-9607-96049370588d",
+     "event_type": "COMPENSATION_STEP_COMPLETED",
+     "payload": {},
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "RESERVE_INVENTORY"
+    },
+    {
+     "created_at": "2026-12-13 23:04:07.375064+05:30",
+     "event_id": "858912c7-79d2-4a4d-b1e3-89653388a959",
+     "event_type": "SAGA_COMPENSATED",
+     "payload": {},
+     "saga_id": "445a8479-7986-4637-b04d-c00e3f08934e",
+     "step_name": "ORCHESTRATOR"
+    }
+   ]
+  }
+ }
+}

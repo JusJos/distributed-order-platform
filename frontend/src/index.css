@@ -204,3 +204,10 @@ code { font: .85em var(--mono); color: #eb5757; background: rgba(135, 131, 120, 
   .hist span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.rec { margin-left: auto; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 3px; background: var(--purple-tag, #e8deee); color: #9065b0; }
+.rec + .health { margin-left: 0; }
+
+/* narrow panel (e.g. inside the portfolio window): stack the result numbers under the title */
+.watch { container-type: inline-size; }
+@container (max-width: 640px) { .vd { grid-template-columns: 1fr; } }

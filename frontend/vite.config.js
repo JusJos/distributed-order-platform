@@ -13,6 +13,7 @@ const svc = (name, port) => ({
 
 export default defineConfig({
   plugins: [react()],
+  base: './', // relative asset paths, so the build can be hosted under a subfolder (jusjos.com/dopp/)
   server: {
     port: 3000,
     host: true,
