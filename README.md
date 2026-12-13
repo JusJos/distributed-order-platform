@@ -1,5 +1,7 @@
 # Distributed Order Processing Platform
 
+[![CI](https://github.com/JusJos/distributed-order-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/JusJos/distributed-order-platform/actions/workflows/ci.yml)
+
 A saga orchestrator in **C++17** for one order spread across four services: inventory, payment, shipping and notification.
 It is built to stay correct when those services fail, time out, or the orchestrator itself crashes.
 
