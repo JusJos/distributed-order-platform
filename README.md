@@ -10,6 +10,7 @@ It is built to stay correct when those services fail, time out, or the orchestra
 - **130 orders/s** sustained under that fault rate. Each order is 4 service calls plus about 10 durable Postgres commits.
 - **p99 end-to-end latency of 72 ms** at 100 orders/s without faults, and 938 ms with 20% faults (retry backoff dominates).
 - **Crash test:** the orchestrator is killed mid-step and restarted. The order resumes and completes, with exactly one charge, one reservation and one shipment.
+- **Failover:** two engines share the load and one is killed mid-run (2,000 orders). The survivor takes over its 4 in-flight orders within the 15 s lease: 0 lost, 0 run twice, 0 invariant violations.
 
 ![Demo: the courier refuses after payment, so the charge is refunded and the item restocked](docs/demo.png)
 
@@ -36,6 +37,7 @@ The diagram is the easy part. The hard part is what happens under real failures,
 |---|---|
 | **Client retries a POST** (timeout, double click) | An `Idempotency-Key` header is stored in the same transaction as the order. The same key returns the same order (`200`, `Idempotent-Replayed: true`). The same key with a different body is refused (`409`). Keys live 24 h and are then purged. |
 | **Orchestrator crashes mid-order** | Postgres is the work queue. Orders are accepted durably (`202`) and claimed by workers with `FOR UPDATE SKIP LOCKED` plus a time-limited **lease**. State is checkpointed after every step. If the lease expires, any worker resumes the order from its last checkpoint. |
+| **Several orchestrator replicas, one dies** | Any number of engines share the Postgres queue. Each registers and sends a heartbeat every 2 s that also renews the leases of the orders it is executing, so leases stay short (15 s): a dead engine's orders move to a live one within 15 s, yet a slow step never loses its lease. Two live engines can't share an id (startup waits for the old heartbeat to go stale, or refuses). `SIGTERM` finishes in-flight orders, hands back leases and deregisters. |
 | **The same step is delivered twice** (retry, resumed saga, two workers after a lease expiry) | Every participant action is **idempotent per order**: a transaction-scoped advisory lock serializes work on one order, and a repeat returns the existing reservation, charge or shipment. |
 | **A late step arrives after its compensation** | Compensations write a **fence** row. A forward step that finds the fence is rejected instead of re-reserving stock or re-charging. |
 | **Service is down or slow** | Status codes form a contract: `2xx` success, `409` business rejection (not retried), `5xx`/timeout transient (retried with exponential backoff and jitter, behind a circuit breaker). |
@@ -55,8 +57,9 @@ The proof is in three scripts. Each finishes by checking the [business invariant
   - payment blipping, and payment down then recovering
   - duplicate and conflicting idempotency keys
   - killing the orchestrator mid-step
+- **[`scripts/multi_engine_test.ps1`](scripts/multi_engine_test.ps1):** starts a second engine, runs 2,000 orders across both, kills one mid-load, and checks that the survivor took over and nothing ran twice.
 - **[`scripts/load_test.ps1`](scripts/load_test.ps1):** a C++ load generator ([tools/loadgen](tools/loadgen/main.cpp)) driving thousands of orders with random faults. It reports throughput, latency percentiles (from Postgres timestamps) and the invariants.
-- **[`scripts/smoke_test.sh`](scripts/smoke_test.sh):** runs in **CI** against the Docker images (`.github/workflows/ci.yml`).
+- **[`scripts/smoke_test.sh`](scripts/smoke_test.sh):** runs in **CI** against the Docker images (`.github/workflows/ci.yml`), with two engine replicas. It also stops one with `SIGTERM` mid-run and checks it shut down cleanly while its orders still completed.
 
 The invariants catch: unbalanced journal entries, oversold or drifted stock, compensated orders still holding stock, money or a shipment, completed orders without a charge, and stuck sagas.
 
@@ -65,13 +68,14 @@ Building it this way turned up real bugs:
 - A web-framework quirk that silently turned every `422` into a `500`, so business rejections were being retried.
 - A header define that silently enabled TLS.
 - Nagle + delayed-ACK stalls that cost up to 200 ms per call.
+- A hard-coded port that let a second engine silently share port 8080 (Windows allowed both to bind).
 
 The fixes and their measured effect are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Run it
 
 ```bash
-docker compose up --build                      # Postgres, Redis, 4 services, orchestrator on :8080
+docker compose up --build                      # Postgres, Redis, 4 services, 2 orchestrators (:8080, :8090)
 curl -i -X POST localhost:8080/api/v1/orders -H "Content-Type: application/json" \
      -H "Idempotency-Key: $(uuidgen)" -d @order.json        # -> 202 Accepted + Location
 curl localhost:8080/api/v1/orders/<saga_id>                  # poll: STARTED -> RUNNING -> COMPLETED
@@ -94,6 +98,7 @@ Fault injection: `CHAOS_ENABLED=1 docker compose up`, then
 | `GET /api/v1/orders?status=COMPENSATED&limit=20` | List sagas |
 | `GET /api/v1/events/{id}` | Event history of one saga |
 | `GET /api/v1/dashboard/summary` | Count of sagas per status |
+| `GET /api/v1/engines` | Orchestrator replicas: liveness, heartbeat age, orders each holds |
 | `POST :808x/chaos` | Fault injection on a participant: `fail_rate`, `reject_rate`, `latency_ms`, `fail_next` |
 
 ## Stack
@@ -114,5 +119,6 @@ docs/             benchmarks
 - **Shared Postgres instance.** Participants use separate schemas on one Postgres instance, which keeps local setup simple. Nothing in the protocol depends on this: each service only touches its own schema, so splitting into one database per service changes configuration, not code.
 - **Commit-bound throughput.** About 10 commits per order is the ceiling. Batching checkpoints of several sagas into one commit is the next lever.
 - **Notifications aren't compensatable.** You can't unsend an email, so notification runs last. A real system would publish it through an outbox to a broker.
+- **A hung worker keeps its lease.** The heartbeat renews leases while the process lives, so a thread stuck forever (not crashed) would hold its order. A per-step deadline would release it.
 - **Not production-hardened yet.** There is no auth, no TLS between services and no tracing; OpenTelemetry would be the first addition.
 - **Next: generic sagas.** Steps are defined in C++ today. Loading saga definitions from JSON would turn this into a reusable workflow engine.

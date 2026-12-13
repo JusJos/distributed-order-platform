@@ -30,7 +30,7 @@ int main() {
 #endif
     auto config = dopp::common::ServiceConfig::from_env();
     config.service_name = "saga-engine";
-    config.port = 8080;
+    if (!std::getenv("SERVICE_PORT")) config.port = 8080;   // default port; SERVICE_PORT overrides
 
     dopp::common::init_logger(config.service_name, config.log_level);
 
@@ -56,9 +56,13 @@ int main() {
 
     auto place_order_saga = dopp::saga::definitions::create_place_order_saga(config);
     orchestrator.register_definition(place_order_saga);
-    orchestrator.recover_incomplete_sagas();
     const char* workers_env = std::getenv("SAGA_WORKERS");
-    orchestrator.start_workers(workers_env && *workers_env ? std::max(1, std::atoi(workers_env)) : 4);
+    try {
+        orchestrator.start_workers(workers_env && *workers_env ? std::max(1, std::atoi(workers_env)) : 4);
+    } catch (const std::exception& e) {
+        spdlog::critical("Cannot start workers: {}", e.what());
+        return 1;
+    }
 
     crow::SimpleApp app;
 
@@ -168,8 +172,17 @@ int main() {
     });
 
     // Health / readiness endpoints
-    CROW_ROUTE(app, "/health")([]() {
-        crow::response res(200, R"({"status":"healthy"})");
+    // GET /api/v1/engines - every engine sharing this database, with liveness and leased sagas
+    CROW_ROUTE(app, "/api/v1/engines")
+    ([&orchestrator]() {
+        crow::response res(200, orchestrator.list_engines().dump());
+        res.set_header("Content-Type", "application/json");
+        res.set_header("Access-Control-Allow-Origin", "*");
+        return res;
+    });
+
+    CROW_ROUTE(app, "/health")([&orchestrator]() {
+        crow::response res(200, nlohmann::json{{"status", "healthy"}, {"engine_id", orchestrator.engine_id()}}.dump());
         res.set_header("Content-Type", "application/json");
         return res;
     });
@@ -188,7 +201,8 @@ int main() {
 
     spdlog::info("Starting Saga Engine HTTP server on port {}", config.port);
     app.bindaddr("0.0.0.0").port(config.port).concurrency(dopp::common::http_threads()).run();
-    orchestrator.stop_workers();   // finish in-flight steps; anything unfinished resumes on restart
+    orchestrator.stop_workers();   // SIGINT/SIGTERM: finish in-flight sagas, hand back leases, deregister
+    spdlog::default_logger()->flush();
 
     return 0;
 }

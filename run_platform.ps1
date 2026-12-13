@@ -23,7 +23,7 @@ if ($Stop) {
 }
 
 # 12-factor config for every service (override any of these before running)
-foreach ($kv in @{ DB_HOST='127.0.0.1'; DB_PORT='5432'; DB_NAME='order_platform'; DB_USER='postgres'; DB_PASSWORD='dopp_dev'; REDIS_HOST='127.0.0.1'; REDIS_PORT='6379' }.GetEnumerator()) {
+foreach ($kv in @{ DB_HOST='127.0.0.1'; DB_PORT='5432'; DB_NAME='order_platform'; DB_USER='postgres'; DB_PASSWORD='dopp_dev'; REDIS_HOST='127.0.0.1'; REDIS_PORT='6379'; SAGA_ENGINE_ID='engine-1' }.GetEnumerator()) {
   if (-not [Environment]::GetEnvironmentVariable($kv.Key)) { Set-Item "env:$($kv.Key)" $kv.Value }
 }
 # cmd.exe-free popen for PostgreSQL tools on machines where System32\cmd.exe is missing

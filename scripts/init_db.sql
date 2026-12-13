@@ -59,6 +59,15 @@ CREATE INDEX idx_saga_instances_saga_name ON saga.saga_instances(saga_name, vers
 CREATE INDEX idx_saga_instances_claimable ON saga.saga_instances(created_at)
     WHERE status IN ('STARTED', 'RUNNING', 'COMPENSATING');
 
+-- saga.engines: live orchestrator processes. The heartbeat proves liveness (no two live engines
+-- may share an id) and renews the leases of sagas the engine is executing.
+CREATE TABLE IF NOT EXISTS saga.engines (
+    engine_id VARCHAR(100) PRIMARY KEY,
+    workers INT NOT NULL DEFAULT 0,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    heartbeat_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- saga.saga_events: Append-only event log for auditing and rebuilding saga state
 CREATE TABLE IF NOT EXISTS saga.saga_events (
     event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

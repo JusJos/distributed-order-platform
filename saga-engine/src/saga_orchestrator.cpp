@@ -10,6 +10,8 @@
 #include <pqxx/pqxx>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -17,6 +19,9 @@
 namespace dopp::saga {
 
 namespace {
+
+constexpr int kHeartbeatMs = 2000;   // engine heartbeat + lease renewal period
+constexpr int kStaleSeconds = 6;     // 3 missed heartbeats: the engine is presumed dead
 
 int env_int(const char* name, int fallback) {
     const char* v = std::getenv(name);
@@ -89,8 +94,14 @@ SagaOrchestrator::SagaOrchestrator(dopp::common::PgClient& db,
                                    EventStore& event_store)
     : db_(db), redis_(redis), event_store_(event_store) {
     const char* id = std::getenv("SAGA_ENGINE_ID");
-    engine_id_ = (id && *id) ? id : "engine-1";
-    lease_seconds_ = env_int("SAGA_LEASE_SECONDS", 60);
+    if (id && *id) {
+        engine_id_ = id;   // stable identity (e.g. a StatefulSet pod): a restart frees its own leases at once
+    } else {               // unique per process, so replicas can never share an identity
+        const char* host = std::getenv("HOSTNAME");
+        if (!host || !*host) host = std::getenv("COMPUTERNAME");
+        engine_id_ = std::string(host && *host ? host : "engine") + "-" + dopp::common::generate_uuid().substr(0, 6);
+    }
+    lease_seconds_ = env_int("SAGA_LEASE_SECONDS", 15);
     max_compensation_rounds_ = env_int("SAGA_MAX_COMPENSATION_ROUNDS", 20);
 }
 
@@ -149,16 +160,76 @@ SubmitResult SagaOrchestrator::submit_saga(const std::string& saga_name, const n
 // ---------------------------------------------------------------- workers
 
 void SagaOrchestrator::start_workers(int count) {
+    claim_engine_id(count);       // throws if a live engine already uses this id
+    recover_incomplete_sagas();   // safe only now: the id is provably ours
     running_ = true;
+    heartbeat_running_ = true;
+    heartbeat_ = std::thread(&SagaOrchestrator::heartbeat_loop, this);
     for (int i = 0; i < count; ++i) workers_.emplace_back(&SagaOrchestrator::worker_loop, this, i);
-    spdlog::info("Started {} saga workers as {} (lease {}s)", count, engine_id_, lease_seconds_);
+    spdlog::info("Started {} saga workers as {} (lease {}s, heartbeat {}ms)", count, engine_id_, lease_seconds_, kHeartbeatMs);
 }
 
 void SagaOrchestrator::stop_workers() {
     if (!running_.exchange(false)) return;
+    spdlog::info("Engine {} stopping: no new claims, finishing in-flight sagas", engine_id_);
     wake_cv_.notify_all();
-    for (auto& t : workers_) if (t.joinable()) t.join();
+    for (auto& t : workers_) if (t.joinable()) t.join();   // each worker finishes the saga it holds
     workers_.clear();
+    heartbeat_running_ = false;
+    if (heartbeat_.joinable()) heartbeat_.join();
+    try {
+        // Anything still leased to us (e.g. interrupted by a DB error) goes back to the queue now instead
+        // of after expiry. Deferred compensations keep their lease: it is their back-off timer.
+        auto released = db_.execute(
+            "UPDATE saga.saga_instances SET lease_owner = NULL, lease_expires_at = NULL "
+            "WHERE split_part(lease_owner, '/', 1) = $1 AND status IN ('STARTED', 'RUNNING')", engine_id_);
+        db_.execute("DELETE FROM saga.engines WHERE engine_id = $1", engine_id_);
+        spdlog::info("Engine {} stopped cleanly ({} lease(s) handed back)", engine_id_, released.affected_rows());
+    } catch (const std::exception& e) {
+        spdlog::warn("Engine {} shutdown cleanup failed: {} (its leases expire on their own)", engine_id_, e.what());
+    }
+}
+
+void SagaOrchestrator::claim_engine_id(int workers) {
+    // Two live processes sharing an id would free each other's leases on restart. A fresh heartbeat
+    // means the id belongs to a live engine: wait for it to go stale (it crashed), else refuse to start.
+    db_.execute("DELETE FROM saga.engines WHERE heartbeat_at < NOW() - INTERVAL '1 hour'");
+    for (int attempt = 0; attempt < 15; ++attempt) {
+        auto res = db_.execute(
+            "INSERT INTO saga.engines (engine_id, workers) VALUES ($1, $2) "
+            "ON CONFLICT (engine_id) DO UPDATE SET started_at = NOW(), heartbeat_at = NOW(), workers = EXCLUDED.workers "
+            "WHERE saga.engines.heartbeat_at < NOW() - make_interval(secs => $3) RETURNING 1",
+            engine_id_, workers, kStaleSeconds);
+        if (!res.empty()) return;
+        if (attempt == 0) spdlog::warn("Engine id {} is held by a live engine; waiting for its heartbeat to stop", engine_id_);
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+    throw std::runtime_error("engine id " + engine_id_ + " is in use by another live engine");
+}
+
+void SagaOrchestrator::heartbeat_loop() {
+    while (heartbeat_running_) {
+        try {
+            auto beat = db_.execute("UPDATE saga.engines SET heartbeat_at = NOW() WHERE engine_id = $1", engine_id_);
+            if (beat.affected_rows() == 0) spdlog::error("Engine {} is no longer registered", engine_id_);
+            std::string ids;
+            {
+                std::lock_guard<std::mutex> lock(active_mutex_);
+                for (const auto& id : active_) ids += (ids.empty() ? "" : ",") + id;
+            }
+            if (!ids.empty()) {
+                // GREATEST: never shorten a lease (a deferred compensation's lease is its back-off timer).
+                db_.execute(
+                    "UPDATE saga.saga_instances SET lease_expires_at = GREATEST(lease_expires_at, NOW() + make_interval(secs => $3)) "
+                    "WHERE saga_id = ANY($1::uuid[]) AND split_part(lease_owner, '/', 1) = $2",
+                    "{" + ids + "}", engine_id_, lease_seconds_);
+            }
+        } catch (const std::exception& e) {
+            spdlog::warn("Engine {} heartbeat failed: {}", engine_id_, e.what());
+        }
+        for (int i = 0; i < kHeartbeatMs / 100 && heartbeat_running_; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
 }
 
 void SagaOrchestrator::worker_loop(int index) {
@@ -206,6 +277,7 @@ std::optional<SagaInstance> SagaOrchestrator::claim_next(const std::string& owne
 void SagaOrchestrator::run_claimed(SagaInstance& instance, const std::string& owner) {
     const std::string id = instance.get_saga_id();
     t_pending_events.clear();   // drop anything left by an interrupted run on this thread
+    { std::lock_guard<std::mutex> lock(active_mutex_); active_.insert(id); }   // heartbeat renews its lease
     try {
         auto it = definitions_.find(instance.get_saga_name());
         if (it == definitions_.end()) throw std::runtime_error("no definition for " + instance.get_saga_name());
@@ -222,6 +294,8 @@ void SagaOrchestrator::run_claimed(SagaInstance& instance, const std::string& ow
         // last checkpoint when it expires.
         spdlog::error("[{}] saga {} interrupted: {} (resumes after lease expiry)", owner, id, e.what());
     }
+    std::lock_guard<std::mutex> lock(active_mutex_);
+    active_.erase(id);
 }
 
 // ---------------------------------------------------------------- forward path
@@ -453,8 +527,8 @@ void SagaOrchestrator::recover_incomplete_sagas() {
         // instead of waiting for expiry. Other engines' sagas are picked up when their leases expire.
         auto released = db_.execute(
             "UPDATE saga.saga_instances SET lease_owner = NULL, lease_expires_at = NULL "
-            "WHERE lease_owner LIKE $1 AND status IN ('STARTED', 'RUNNING', 'COMPENSATING')",
-            engine_id_ + "/%");
+            "WHERE split_part(lease_owner, '/', 1) = $1 AND status IN ('STARTED', 'RUNNING', 'COMPENSATING')",
+            engine_id_);
         auto pending = db_.execute(
             "SELECT COUNT(*) FROM saga.saga_instances WHERE status IN ('STARTED', 'RUNNING', 'COMPENSATING')");
         spdlog::info("Recovery: {} saga(s) pending, {} lease(s) from a previous {} run released",
@@ -462,6 +536,28 @@ void SagaOrchestrator::recover_incomplete_sagas() {
     } catch (const std::exception& e) {
         spdlog::warn("Saga recovery scan failed: {}", e.what());
     }
+}
+
+nlohmann::json SagaOrchestrator::list_engines() {
+    nlohmann::json out = nlohmann::json::array();
+    try {
+        auto rows = db_.execute(
+            "SELECT e.engine_id, e.workers, EXTRACT(EPOCH FROM NOW() - e.started_at)::float8, "
+            "EXTRACT(EPOCH FROM NOW() - e.heartbeat_at)::float8, "
+            "(SELECT COUNT(*) FROM saga.saga_instances s WHERE split_part(s.lease_owner, '/', 1) = e.engine_id "
+            "   AND s.status IN ('STARTED', 'RUNNING', 'COMPENSATING') AND s.lease_expires_at > NOW()) "
+            "FROM saga.engines e ORDER BY e.started_at");
+        for (const auto& r : rows) {
+            const double age = r[3].as<double>();
+            out.push_back({{"engine_id", r[0].as<std::string>()}, {"workers", r[1].as<int>()},
+                           {"uptime_s", std::lround(r[2].as<double>())}, {"heartbeat_age_s", std::round(age * 10) / 10},
+                           {"alive", age < kStaleSeconds}, {"leased_sagas", r[4].as<int>()},
+                           {"self", r[0].as<std::string>() == engine_id_}});
+        }
+    } catch (const std::exception& e) {
+        spdlog::error("Failed to list engines: {}", e.what());
+    }
+    return out;
 }
 
 nlohmann::json SagaOrchestrator::get_summary() {

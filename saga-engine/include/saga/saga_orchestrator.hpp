@@ -21,6 +21,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <nlohmann/json.hpp>
 
@@ -66,10 +67,14 @@ public:
     SubmitResult submit_saga(const std::string& saga_name, const nlohmann::json& payload,
                              const std::string& idempotency_key = "");
 
-    /// Release leases held by this engine's previous run so its sagas resume immediately.
-    void recover_incomplete_sagas();
+    /// Register this engine (refusing an id a live engine holds), release leases from this id's
+    /// previous run, then start the workers and the heartbeat. Throws if the id stays taken.
     void start_workers(int count);
+    /// Graceful stop: no new claims, finish in-flight sagas, hand back leases, deregister.
     void stop_workers();
+    const std::string& engine_id() const { return engine_id_; }
+    /// Engines registered in the shared database, with liveness and in-flight saga counts.
+    nlohmann::json list_engines();
 
     std::optional<SagaInstance> get_saga(const std::string& saga_id);
     std::vector<SagaInstance> list_sagas(const std::string& status_filter = "", int limit = 20, int offset = 0);
@@ -86,12 +91,23 @@ private:
     std::unordered_map<std::string, std::shared_ptr<dopp::common::CircuitBreaker>> circuit_breakers_;
 
     std::string engine_id_;
-    int lease_seconds_ = 60;
+    int lease_seconds_ = 15;
     int max_compensation_rounds_ = 20;
     std::atomic<bool> running_{false};
     std::vector<std::thread> workers_;
     std::mutex wake_mutex_;
     std::condition_variable wake_cv_;
+
+    // Heartbeat: proves this engine is alive and renews the leases of sagas it is executing,
+    // so leases can be short (fast failover) without expiring under a slow step.
+    std::thread heartbeat_;
+    std::atomic<bool> heartbeat_running_{false};
+    std::mutex active_mutex_;
+    std::unordered_set<std::string> active_;   // saga ids currently executing on this engine
+
+    void claim_engine_id(int workers);
+    void recover_incomplete_sagas();
+    void heartbeat_loop();
 
     void worker_loop(int index);
     void purge_expired_idempotency_keys();

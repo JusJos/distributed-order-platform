@@ -75,12 +75,14 @@ services:
     environment: { <<: *env, SERVICE_PORT: "8084" }
     ports: ["8084:8084"]
 
-  saga-engine:
+  saga-engine: &engine
     <<: *service
     build: { context: ., target: saga-engine }
-    environment:
+    stop_grace_period: 30s   # SIGTERM -> finish in-flight sagas, hand back leases, deregister
+    environment: &engine-env
       <<: *env
       SERVICE_PORT: "8080"
+      SAGA_ENGINE_ID: engine-1
       SAGA_WORKERS: "8"
       INVENTORY_SERVICE_URL: http://inventory-service:8081
       PAYMENT_SERVICE_URL: http://payment-service:8082
@@ -94,3 +96,10 @@ services:
       payment-service: { condition: service_healthy }
       shipping-service: { condition: service_healthy }
       notification-service: { condition: service_healthy }
+
+  # Second orchestrator replica: same image and database. Both claim from one Postgres queue
+  # (SKIP LOCKED leases), so either can run any order and each covers for the other.
+  saga-engine-2:
+    <<: *engine
+    environment: { <<: *engine-env, SERVICE_PORT: "8090", SAGA_ENGINE_ID: engine-2 }
+    ports: ["8090:8090"]

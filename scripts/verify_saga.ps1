@@ -51,7 +51,7 @@ function Test-Case([string]$name, [string]$expect, [scriptblock]$setup, [int]$qt
 
 # --- failure paths -------------------------------------------------------------------------
 Test-Case 'Happy path'                           'COMPLETED'   {}
-Test-Case 'Out of stock (inventory rejects)'     'COMPENSATED' {} 99999
+Test-Case 'Out of stock (inventory rejects)'     'COMPENSATED' {} 100000000   # more than any restock
 Test-Case 'Payment declined'                     'COMPENSATED' { Set-Chaos payment -reject 1 }
 Test-Case 'Shipping rejects'                     'COMPENSATED' { Set-Chaos shipping -reject 1 }
 Test-Case 'Notification rejects (last step)'     'COMPENSATED' { Set-Chaos notification -reject 1 }

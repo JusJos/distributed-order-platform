@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Distributed Order Processing Platform
+#include <cstdlib>
 #include "shipping/shipping_service.hpp"
 #include <common/config.hpp>
 #include <common/service_http.hpp>
@@ -18,7 +19,7 @@ int main() {
 #endif
     auto config = dopp::common::ServiceConfig::from_env();
     config.service_name = "shipping-service";
-    config.port = 8083;
+    if (!std::getenv("SERVICE_PORT")) config.port = 8083;   // default port; SERVICE_PORT overrides
 
     dopp::common::init_logger(config.service_name, config.log_level);
 

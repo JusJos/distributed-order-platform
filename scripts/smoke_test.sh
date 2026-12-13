@@ -36,6 +36,17 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API" -H 'Content-Type: a
   -H "Idempotency-Key: $key" -d '{"customer_id":"someone-else","items":[]}')
 check "same key with a different body is refused" 409 "$code"
 
+# Two orchestrator replicas share one queue. Orders sent to engine-2 must finish even though
+# engine-2 is then stopped (SIGTERM): it completes in-flight work, deregisters, engine-1 covers the rest.
+ENGINES=http://localhost:8080/api/v1/engines
+check "two engines alive" 2 "$(curl -sS $ENGINES | jq '[.[] | select(.alive)] | length')"
+ids=(); for _ in $(seq 1 20); do ids+=("$(API=http://localhost:8090/api/v1/orders order 1 | jq -r .saga_id)"); done
+docker compose stop -t 30 saga-engine-2 >/dev/null 2>&1
+check "engine-2 shut down gracefully" 1 "$(docker compose logs saga-engine-2 | grep -c 'stopped cleanly')"
+check "engine-2 deregistered" 1 "$(curl -sS $ENGINES | jq 'length')"
+ok=0; for id in "${ids[@]}"; do [ "$(wait_terminal "$id")" == COMPLETED ] && ok=$((ok + 1)); done
+check "all 20 orders sent to engine-2 completed" 20 "$ok"
+
 violations=$($PSQL -c "SELECT sum(violations) FROM ($(sed 's/;[[:space:]]*$//' scripts/invariants.sql)) t")
 check "business invariants hold" 0 "$violations"
 exit $fail

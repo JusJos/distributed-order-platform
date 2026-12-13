@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Distributed Order Processing Platform
+#include <cstdlib>
 #include "notification/notification_service.hpp"
 #include <common/config.hpp>
 #include <common/service_http.hpp>
@@ -18,7 +19,7 @@ int main() {
 #endif
     auto config = dopp::common::ServiceConfig::from_env();
     config.service_name = "notification-service";
-    config.port = 8084;
+    if (!std::getenv("SERVICE_PORT")) config.port = 8084;   // default port; SERVICE_PORT overrides
 
     dopp::common::init_logger(config.service_name, config.log_level);
 

@@ -44,3 +44,17 @@ Under the same 5% + 2% fault mix, throughput went from 80 to 135 sagas/s. Going 
 **The bottleneck now is Postgres commit throughput.** A saga needs about 10 durable commits (submit, claim, 4 checkpoints, 3 participant transactions), so on this machine roughly 1,300 commits/s caps throughput at ~130 sagas/s. Adding more workers makes no difference. The next steps would be:
 - batch the checkpoints of several sagas into one commit, or
 - move participants to their own databases, as they would be in production.
+
+## Failover: two engines, one killed
+
+`scripts/multi_engine_test.ps1`: engine-1 and engine-2 (4 workers each) share one Postgres queue. 2,000 orders at 150/s through engine-1's API, courier slowed to 150 ms and 10% of payment calls failing, so orders are in flight when engine-2 is killed (`Stop-Process -Force`, no cleanup) 5 s in.
+
+| | |
+|---|---|
+| Final status | 1,999 COMPLETED, 1 COMPENSATED (payment outcome unknown after retries) |
+| Finished by | engine-1: 1,986 · engine-2: 14 (before it died) |
+| In flight on engine-2 when killed | 4 |
+| Taken over by engine-1 | 4, the last 14.9 s after the kill (lease 15 s) |
+| Still open / ran twice / invariant violations | 0 / 0 / 0 |
+
+Takeover time is bounded by the lease. Leases can be short because the engine heartbeat (every 2 s) renews the leases of orders it is executing, so a slow step never loses its lease while its engine is alive.
